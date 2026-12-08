@@ -150,7 +150,7 @@ class IsapiProxyView(APIView):
         programmer, path = request.user, "/ISAPI/" + rest
         log = lambda terminal, response: _log(request, programmer, terminal, path, response)  # noqa: E731
 
-        terminal = Terminal.objects.filter(slug=slug, is_active=True, programmer=programmer).first()
+        terminal = Terminal.objects.filter(slug=slug.lower(), is_active=True, programmer=programmer).first()
         if terminal is None:
             return log(None, _err(404, "No such terminal, or it is not assigned to you."))
         query = request.META.get("QUERY_STRING", "")

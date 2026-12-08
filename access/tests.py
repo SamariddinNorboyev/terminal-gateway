@@ -564,3 +564,23 @@ class AdminCsrfTests(Base):
                    HTTP_ORIGIN="http://testserver")
         self.assertEqual(r.status_code, 200)
         self.assertTrue(Programmer.objects.filter(login="csrfcheck").exists())
+
+
+class TerminalUrlNameTests(Base):
+    def test_capitals_in_the_url_still_find_the_terminal(self):
+        f = self.fake()
+        self.assertEqual(self.bearer().get("/Entrance/ISAPI/System/deviceInfo").status_code, 200)
+        self.assertEqual(len(f.calls), 2)
+
+    def test_admin_lowers_typed_capitals_and_refuses_odd_names(self):
+        boss = get_user_model().objects.create_superuser("boss", "", "boss-password-123")
+        self.client.force_login(boss)
+        form = {"name": "Back", "base_url": "http://10.8.2.2:8083", "expected_serial": "AB99999",
+                "username": "admin", "new_password": "p", "is_active": "on"}
+        r = self.client.post("/admin/access/terminal/add/", {**form, "slug": "Kirish"})
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(Terminal.objects.filter(slug="kirish").exists())
+        for bad in ["kir ish", "kirish!", "-kirish", "кириш"]:
+            r = self.client.post("/admin/access/terminal/add/", {**form, "slug": bad})
+            self.assertEqual(r.status_code, 200, bad)          # form error, not saved
+        self.assertEqual(Terminal.objects.filter(name="Back").count(), 1)

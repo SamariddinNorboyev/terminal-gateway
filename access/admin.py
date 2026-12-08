@@ -65,6 +65,9 @@ class TerminalForm(forms.ModelForm):
         model = Terminal
         fields = ("slug", "name", "base_url", "expected_serial", "username", "is_active")
 
+    def clean_slug(self):
+        return (self.cleaned_data.get("slug") or "").strip().lower()
+
     def clean(self):
         data = super().clean()
         if not self.instance.pk and not data.get("new_password"):

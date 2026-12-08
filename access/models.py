@@ -16,8 +16,11 @@ def new_secret(nbytes=24) -> str:
 
 class Terminal(models.Model):
     """A face terminal reachable from this server through the WireGuard tunnel (e.g. http://10.8.5.2:8081)."""
-    slug = models.SlugField("URL name", max_length=40, unique=True,
-                            help_text="Used in request URLs: /<name>/ISAPI/... (e.g. entrance, exit)")
+    slug = models.SlugField(
+        "URL name", max_length=40, unique=True,
+        validators=[RegexValidator(r"\A[a-z0-9][a-z0-9_-]{0,39}\Z",
+                                   "Lowercase letters, digits, - or _ only (e.g. entrance).")],
+        help_text="Used in request URLs: /<name>/ISAPI/... Lowercase; typed capitals are lowered (e.g. entrance, exit)")
     name = models.CharField("Name", max_length=120)
     base_url = models.CharField(
         "Tunnel address", max_length=120,
