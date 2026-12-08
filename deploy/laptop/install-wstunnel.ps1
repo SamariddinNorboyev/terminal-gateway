@@ -8,6 +8,10 @@
   HTTPS connection to the server (wss://<server>/tgw-tunnel/..., certificate verified) and WireGuard runs inside it.
   WireGuard then talks to 127.0.0.1:51820 on this laptop instead of the server directly; keys and tunnel
   addresses don't change. Runs as a hidden SYSTEM task at startup and is restarted if it stops.
+
+  Windows Defender flags tunnel tools like wstunnel and deletes them. Exclude ONLY its own folder first (it is
+  inside the bridge folder, which only SYSTEM and Administrators can write to); uninstall-bridge.ps1 removes it:
+    Add-MpPreference -ExclusionPath 'C:\ProgramData\TerminalBridge\wstunnel'
 #>
 param(
   [Parameter(Mandatory)] [ValidatePattern('^[A-Za-z0-9.-]+$')] [string] $Server   # your gateway host, no port
@@ -25,10 +29,15 @@ $version = '11.1.0'
 $sha256 = 'B271D076FBBA92FE3D8C9B7612BF17F4AC905D68614A6C40DEBD73107883D75E'   # wstunnel_11.1.0_windows_amd64.tar.gz
 $url = "https://github.com/erebe/wstunnel/releases/download/v$version/wstunnel_${version}_windows_amd64.tar.gz"
 $task = 'Terminal bridge wstunnel'
-$exe = Join-Path $dir 'wstunnel.exe'
+$bin = Join-Path $dir 'wstunnel'
+$exe = Join-Path $bin 'wstunnel.exe'
+if ((Get-MpPreference).ExclusionPath -notcontains $bin) {
+  throw "Windows Defender would delete wstunnel. Run first: Add-MpPreference -ExclusionPath '$bin'"
+}
 
-# 1. Download, check, unpack (Windows' own tar)
-$tmp = Join-Path $env:TEMP ('wstunnel-' + [guid]::NewGuid())
+# 1. Download, check, unpack (Windows' own tar) - all inside the excluded folder
+if (-not (Test-Path $bin)) { New-Item -ItemType Directory $bin | Out-Null }
+$tmp = Join-Path $bin ('download-' + [guid]::NewGuid())
 New-Item -ItemType Directory $tmp | Out-Null
 try {
   $tgz = Join-Path $tmp 'w.tar.gz'

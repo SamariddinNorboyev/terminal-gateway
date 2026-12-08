@@ -19,6 +19,7 @@ netsh interface portproxy show v4tov4 | Select-String '^\s*(10\.8\.\d{1,3}\.2)\s
   netsh interface portproxy delete v4tov4 listenaddress=$($g[1].Value) listenport=$($g[2].Value) | Out-Null
 }
 Remove-Item 'C:\ProgramData\TerminalBridge' -Recurse -Force -ErrorAction SilentlyContinue
+Remove-MpPreference -ExclusionPath 'C:\ProgramData\TerminalBridge\wstunnel' -ErrorAction SilentlyContinue
 
 if ($RemoveWireGuard) {
   $app = Get-CimInstance Win32_Product -Filter "Name LIKE 'WireGuard%'"

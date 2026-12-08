@@ -135,6 +135,7 @@ certbot --nginx -d terminal.example.com && nginx -t && systemctl reload nginx
 2. **On the site's Windows computer**, as Administrator:
 
    ```powershell
+   Add-MpPreference -ExclusionPath 'C:\ProgramData\TerminalBridge\wstunnel'   # Defender deletes tunnel tools; only this folder
    powershell -ExecutionPolicy Bypass -File .\install-bridge.ps1 -WorkshopNumber 2 `
      -ServerPublicKey "<server public key>" -Server "terminal.example.com" `
      -Terminals "8081=192.168.1.50","8082=192.168.1.51"
