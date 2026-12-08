@@ -547,3 +547,20 @@ class AdminSessionTests(Base):
         self.assertEqual(settings.SESSION_COOKIE_SAMESITE, "Strict")
         self.assertTrue(settings.SESSION_EXPIRE_AT_BROWSER_CLOSE)
         self.assertLessEqual(settings.SESSION_COOKIE_AGE, 2 * 3600)
+
+
+class AdminCsrfTests(Base):
+    def test_admin_save_works_with_a_browser_style_csrf_check(self):
+        """Regression: Referrer-Policy no-referrer made browsers send Origin: null and every admin save failed."""
+        from django.test import Client
+        self.assertNotEqual(settings.SECURE_REFERRER_POLICY, "no-referrer")
+        boss = get_user_model().objects.create_superuser("boss", "", "boss-password-123")
+        c = Client(enforce_csrf_checks=True)
+        c.force_login(boss)
+        page = c.get("/admin/access/programmer/add/")
+        token = page.context["csrf_token"]
+        r = c.post("/admin/access/programmer/add/", {"csrfmiddlewaretoken": str(token), "login": "csrfcheck",
+                                                     "name": "x", "is_active": "on"},
+                   HTTP_ORIGIN="http://testserver")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(Programmer.objects.filter(login="csrfcheck").exists())

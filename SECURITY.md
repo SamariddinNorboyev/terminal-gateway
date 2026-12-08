@@ -8,7 +8,7 @@
 | Programmer login → 1-hour token | Anyone on the internet using the gateway. Passwords are generated, shown once, kept only as Argon2 hashes; tokens only as SHA-256 hashes |
 | Rate limits (nginx + app) | Flooding: token 10/min per IP; ISAPI 5/s per IP (nginx) and 120/min per programmer; writes 30/min and 500/day per programmer; 10 open connections per IP |
 | Brute-force locks ([access/security.py](access/security.py)) | Password guessing: a programmer login locks after 10 failures (an IP after 30); an admin username after 5 (an IP after 10); 15 minutes after the last failure, even for the right password |
-| nginx limits | Slow or oversized clients (short timeouts, small headers), unexpected methods (ISAPI: GET/POST/PUT only; /token: POST only), version banner hidden |
+| nginx limits | Slow or oversized clients (short timeouts, small headers), unexpected methods (ISAPI: GET/POST/PUT only; /token: POST only), version banner hidden; no framing; referrer only sent to the gateway itself |
 | Terminal assignment | A programmer reaching terminals that aren't theirs |
 | ISAPI allow-list ([access/rules.py](access/rules.py)) | Doors, device settings, accounts, reboot/reset, firmware, hard delete, face replacement — never forwarded. Exact method + path + query (`format=json` only); the canonical path is what gets sent |
 | Body checks on writes | Giving a person the terminal's local admin menu (`localUIRight`), a PIN, other door rights or another user type; making the terminal fetch a URL (`faceURL`). Only listed fields and values pass; faces are uploaded JPEGs only |
