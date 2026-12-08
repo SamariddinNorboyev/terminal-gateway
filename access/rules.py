@@ -147,9 +147,16 @@ class Rule:
             self.check(body, content_type)
 
 
+# Event snapshots and stored face photos: the terminal returns their path (pictureURL / faceURL) as
+# http://<terminal>/LOCALS/pic/<folders>/<file>.jpeg@WEB<number>. Read-only GET, JPEG files only, no query.
+_PICTURE = re.compile(r"^/LOCALS/pic(/[A-Za-z0-9_]{1,64}){1,6}\.jpe?g(@WEB[0-9]{1,20})?$")
+
+
 def find(method, path, query=""):
     """The Rule for (method, path, query), or None. Paths with '..', '%', '//' etc. never match. The rule's path
     is the canonical spelling, forwarded instead of the caller's."""
+    if method.upper() == "GET" and query == "" and _PICTURE.match(path):
+        return Rule(path, READ, None)
     if not _SAFE_PATH.match(path) or query not in _ALLOWED_QUERIES:
         return None
     hit = _INDEX.get((method.upper(), path.lower()))

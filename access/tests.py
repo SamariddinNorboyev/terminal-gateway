@@ -584,3 +584,46 @@ class TerminalUrlNameTests(Base):
             r = self.client.post("/admin/access/terminal/add/", {**form, "slug": bad})
             self.assertEqual(r.status_code, 200, bad)          # form error, not saved
         self.assertEqual(Terminal.objects.filter(name="Back").count(), 1)
+
+
+class PictureTests(Base):
+    PIC = "/LOCALS/pic/acsLinkCap/202612_00/08_011749_30075_0.jpeg@WEB000000000011"
+
+    def test_event_snapshot_comes_back_as_jpeg(self):
+        f = self.fake(content=b"\xff\xd8\xff\xe0jpeg", ctype="image/jpeg")
+        c = self.bearer()
+        r = c.get("/entrance" + self.PIC)
+        self.assertEqual((r.status_code, r["Content-Type"]), (200, "image/jpeg"), r.content)
+        self.assertEqual(f.calls[-1]["url"], "http://10.8.2.2:8081" + self.PIC)
+        self.assertEqual(f.calls[-1]["method"], "GET")
+        self.assertEqual(ActionLog.objects.last().path, self.PIC)
+
+    def test_read_only_login_may_fetch_pictures(self):
+        self.fake(content=b"\xff\xd8jpeg", ctype="image/jpeg")
+        Programmer.objects.filter(pk=self.prog.pk).update(read_only=True)
+        self.assertEqual(self.bearer().get("/entrance" + self.PIC).status_code, 200)
+
+    def test_only_picture_files_by_get_and_only_assigned_terminals(self):
+        f = self.fake(content=b"\xff\xd8jpeg", ctype="image/jpeg")
+        c = self.bearer()
+        bad = [
+            ("get", "/entrance/LOCALS/pic/a/../../../ISAPI/System/reboot.jpeg"),
+            ("get", "/entrance/LOCALS/pic/a/b.png"),
+            ("get", "/entrance/LOCALS/pic/a/b.jpeg@WEB12x"),
+            ("get", "/entrance/LOCALS/pic/a/b.jpeg@WEB1?format=json"),
+            ("get", "/entrance/LOCALS/pic/a.b/c.jpeg"),
+            ("get", "/entrance/LOCALS/pic/a//b.jpeg"),
+            ("get", "/entrance/LOCALS/config/a.jpeg"),
+            ("post", "/entrance" + self.PIC),
+            ("put", "/entrance" + self.PIC),
+        ]
+        for method, url in bad:
+            r = getattr(c, method)(url)
+            self.assertIn(r.status_code, (403, 404, 405), f"{method} {url} -> {r.status_code}")
+        self.assertEqual(c.get("/exit" + self.PIC).status_code, 404)     # not assigned to this login
+        self.assertEqual(f.calls, [])                                    # nothing reached a terminal
+
+    def test_picture_answer_type_is_still_made_safe(self):
+        self.fake(content=b"<html>x</html>", ctype="text/html")
+        r = self.bearer().get("/entrance" + self.PIC)
+        self.assertEqual(r["Content-Type"], "application/octet-stream")

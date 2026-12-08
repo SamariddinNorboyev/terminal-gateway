@@ -50,6 +50,7 @@ Terminal logini/parolini **siz yubormaysiz** — shlyuz o'zi qo'shadi.
 | GET/POST | `/ISAPI/AccessControl/AcsEventTotalNum` | Hodisalar soni |
 | GET | `/ISAPI/Intelligent/FDLib/capabilities` | Yuz bazasi imkoniyatlari |
 | POST | `/ISAPI/Intelligent/FDLib/FDSearch` | Yuz yozuvlarini qidirish |
+| GET | `/LOCALS/pic/...` — hodisaning `pictureURL` yoki yuzning `faceURL` yo'li (`http://<ip>` qismisiz) | **Hodisa surati / yuz surati** (JPEG) |
 | POST | `/ISAPI/AccessControl/UserInfo/Record` | **Hodim qo'shish** ✏️ |
 | PUT | `/ISAPI/AccessControl/UserInfo/Modify` | **O'zgartirish / o'chirish (soft)** ✏️ |
 | POST | `/ISAPI/Intelligent/FDLib/FaceDataRecord` | **Yuz rasmi qo'shish** ✏️ |
@@ -138,6 +139,17 @@ curl -s -X POST "$B/kirish/ISAPI/Intelligent/FDLib/FaceDataRecord?format=json" \
 ```
 
 Aniq maydonlar terminal proshivkasiga bog'liq — `capabilities` so'rovlari ko'rsatadi.
+
+### Suratlar
+
+Hodisalar va yuz yozuvlari terminalning o'z tarmog'idagi surat manzilini beradi, masalan
+`"pictureURL": "http://192.168.1.50/LOCALS/pic/acsLinkCap/202612_00/08_011749_30075_0.jpeg@WEB000000000011"`.
+`http://<ip>` qismini olib tashlang va qolganini gateway'dan so'rang — faqat GET, faqat o'qish loginlari ham mumkin:
+
+```bash
+curl -s "$B/entrance/LOCALS/pic/acsLinkCap/202612_00/08_011749_30075_0.jpeg@WEB000000000011" \
+  -H "Authorization: Bearer $T" -o snapshot.jpeg
+```
 
 ## 3. Xatolar
 

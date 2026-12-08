@@ -1,6 +1,7 @@
 """
 POST /token                          {"login", "password"} → {"access_token", "token_type": "Bearer", "expires_in"}
 ANY  /<terminal>/ISAPI/<path>        raw ISAPI, if (method, path, query, body) passes the allow-list (rules.py)
+GET  /<terminal>/LOCALS/pic/<file>   an event snapshot or face photo (the path from pictureURL / faceURL), JPEG only
 
 Every ISAPI request: Bearer token → programmer may use this terminal → rule allows the method, path and query →
 writes need a non read-only programmer → the body is checked field by field → the terminal's serial number is
@@ -76,11 +77,16 @@ class IsapiThrottle(SimpleRateThrottle):
         return self.cache_format % {"scope": self.scope, "ident": request.user.pk}
 
 
+def _path_of(kwargs):
+    """The terminal path a request asks for: /ISAPI/... or /LOCALS/pic/..."""
+    return "/ISAPI/" + kwargs["rest"] if kwargs.get("rest") else "/" + (kwargs.get("pic") or "")
+
+
 class _WriteThrottle(IsapiThrottle):
     """Counts only allowed write requests (add / change / disable a person, add a face)."""
 
     def allow_request(self, request, view):
-        rule = rules.find(request.method, "/ISAPI/" + view.kwargs.get("rest", ""), request.META.get("QUERY_STRING", ""))
+        rule = rules.find(request.method, _path_of(view.kwargs), request.META.get("QUERY_STRING", ""))
         if rule is None or rule.kind != rules.WRITE:
             return True
         return super().allow_request(request, view)
@@ -141,13 +147,13 @@ class IsapiProxyView(APIView):
     http_method_names = ["get", "post", "put"]
     parser_classes = []                 # bodies are checked by rules.py and forwarded byte for byte
 
-    def get(self, request, slug, rest):
-        return self._forward(request, slug, rest)
+    def get(self, request, slug, rest=None, pic=None):
+        return self._forward(request, slug, _path_of({"rest": rest, "pic": pic}))
 
     post = put = get
 
-    def _forward(self, request, slug, rest):
-        programmer, path = request.user, "/ISAPI/" + rest
+    def _forward(self, request, slug, path):
+        programmer = request.user
         log = lambda terminal, response: _log(request, programmer, terminal, path, response)  # noqa: E731
 
         terminal = Terminal.objects.filter(slug=slug.lower(), is_active=True, programmer=programmer).first()

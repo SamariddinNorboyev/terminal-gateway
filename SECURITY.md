@@ -10,7 +10,7 @@
 | Brute-force locks ([access/security.py](access/security.py)) | Password guessing: a programmer login locks after 10 failures (an IP after 30); an admin username after 5 (an IP after 10); 15 minutes after the last failure, even for the right password |
 | nginx limits | Slow or oversized clients (short timeouts, small headers), unexpected methods (ISAPI: GET/POST/PUT only; /token: POST only), version banner hidden; no framing; referrer only sent to the gateway itself |
 | Terminal assignment | A programmer reaching terminals that aren't theirs |
-| ISAPI allow-list ([access/rules.py](access/rules.py)) | Doors, device settings, accounts, reboot/reset, firmware, hard delete, face replacement — never forwarded. Exact method + path + query (`format=json` only); the canonical path is what gets sent |
+| ISAPI allow-list ([access/rules.py](access/rules.py)) | Doors, device settings, accounts, reboot/reset, firmware, hard delete, face replacement — never forwarded. Exact method + path + query (`format=json` only); the canonical path is what gets sent. Pictures: GET of `/LOCALS/pic/….jpeg` files only |
 | Body checks on writes | Giving a person the terminal's local admin menu (`localUIRight`), a PIN, other door rights or another user type; making the terminal fetch a URL (`faceURL`). Only listed fields and values pass; faces are uploaded JPEGs only |
 | Safe answers | A terminal answer being served as HTML on the gateway's domain: only JSON/XML/JPEG types pass (else `application/octet-stream`), with `nosniff`, a sandbox CSP, `no-store`; answers over 20 MB are refused |
 | Read-only logins | Writes by logins that should only read |

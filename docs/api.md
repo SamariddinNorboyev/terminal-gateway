@@ -49,6 +49,7 @@ the terminal's login** — the gateway adds it.
 | GET/POST | `/ISAPI/AccessControl/AcsEventTotalNum` | Number of events |
 | GET | `/ISAPI/Intelligent/FDLib/capabilities` | Face library capabilities |
 | POST | `/ISAPI/Intelligent/FDLib/FDSearch` | Search face records |
+| GET | `/LOCALS/pic/...` — the path from an event's `pictureURL` or a face's `faceURL` (without `http://<ip>`) | **Event snapshot / face photo** (JPEG) |
 | POST | `/ISAPI/AccessControl/UserInfo/Record` | **Add a person** ✏️ |
 | PUT | `/ISAPI/AccessControl/UserInfo/Modify` | **Change / disable a person** ✏️ |
 | POST | `/ISAPI/Intelligent/FDLib/FaceDataRecord` | **Add a face photo** ✏️ |
@@ -148,6 +149,17 @@ h = {"Authorization": f"Bearer {token}"}
 r = requests.post(f"{B}/entrance/ISAPI/AccessControl/AcsEvent", params={"format": "json"}, headers=h, json={
     "AcsEventCond": {"searchID": "1", "searchResultPosition": 0, "maxResults": 30, "major": 5, "minor": 75}})
 print(r.status_code, r.json())
+```
+
+### Pictures
+
+Events and face records give a picture address on the terminal's own network, e.g.
+`"pictureURL": "http://192.168.1.50/LOCALS/pic/acsLinkCap/202612_00/08_011749_30075_0.jpeg@WEB000000000011"`.
+Drop `http://<ip>` and ask the gateway for the rest — GET only, read-only logins may too:
+
+```bash
+curl -s "$B/entrance/LOCALS/pic/acsLinkCap/202612_00/08_011749_30075_0.jpeg@WEB000000000011" \
+  -H "Authorization: Bearer $T" -o snapshot.jpeg
 ```
 
 ## 3. Errors
