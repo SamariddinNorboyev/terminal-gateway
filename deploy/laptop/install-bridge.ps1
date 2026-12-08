@@ -30,6 +30,8 @@ $me = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]:
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run as Administrator.' }
 
 # check the terminal list first, so nothing is installed on a typo
+# (powershell -File passes "a","b" as one string "a,b": split it back)
+$Terminals = @($Terminals | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $map = foreach ($t in $Terminals) {
   if ($t -notmatch '^(\d{4,5})=(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$') { throw "Bad terminal entry: $t (use 8081=192.168.1.50)" }
   [pscustomobject]@{ Port = [int]$Matches[1]; Ip = $Matches[2] }
