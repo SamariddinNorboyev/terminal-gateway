@@ -1,0 +1,56 @@
+# /etc/systemd/system/terminal-gateway.service — the gateway (gunicorn on a local socket).
+# Own system user, own folder, own .env, own database file.
+#   sudo systemctl daemon-reload && sudo systemctl enable --now terminal-gateway
+#
+# Socket access: only the group tgwsock (nginx's user www-data is added to it) may connect. Do not add other
+# services' users to it.
+[Unit]
+Description=Terminal gateway (ISAPI through WireGuard)
+After=network.target wg-quick@wg0.service
+Wants=wg-quick@wg0.service
+
+[Service]
+User=tgateway
+Group=tgwsock
+WorkingDirectory=/srv/terminal-gateway
+# The gateway's own secrets (GATEWAY_SECRET_KEY, GATEWAY_ENCRYPTION_KEY, ...). Owned by root, mode 600:
+# systemd reads it before starting the process; the gateway user itself can't read the file.
+EnvironmentFile=/srv/terminal-gateway/.env
+# gthread: a slow terminal holds one thread, not a whole worker. umask 007: the socket is rw for tgwsock only.
+ExecStart=/srv/terminal-gateway/env/bin/gunicorn gateway.wsgi:application \
+    --bind unix:/run/terminal-gateway/gunicorn.sock --umask 007 \
+    --workers 2 --worker-class gthread --threads 8 --timeout 45 \
+    --error-logfile -
+RuntimeDirectory=terminal-gateway
+RuntimeDirectoryMode=0750
+UMask=0077
+Restart=on-failure
+RestartSec=3
+
+# Sandbox
+NoNewPrivileges=true
+CapabilityBoundingSet=
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+# It may only reach the tunnel (the terminals). nginx reaches it through the unix socket.
+IPAddressDeny=any
+IPAddressAllow=10.8.0.0/16 localhost
+ReadWritePaths=/srv/terminal-gateway/var
+
+[Install]
+WantedBy=multi-user.target

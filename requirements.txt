@@ -1,0 +1,6 @@
+Django==5.2.17
+djangorestframework==3.18.2
+requests==2.33.0
+cryptography>=50,<51
+argon2-cffi>=23
+gunicorn>=23
