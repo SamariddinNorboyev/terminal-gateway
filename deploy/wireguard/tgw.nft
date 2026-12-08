@@ -2,7 +2,7 @@
 #  - a workshop laptop can open NOTHING on this server (no SSH, no web apps, no database)
 #  - nothing is routed through the tunnel: workshops never reach each other or the internet via us
 #  - only the gateway's user (tgateway) and root may send into the tunnel
-# The server's main firewall must also allow UDP 51820 in (e.g. `ufw allow 51820/udp`).
+# The server's main firewall must also allow UDP 443 in (e.g. `ufw allow 443/udp`).
 table inet tgw {
     chain input {
         type filter hook input priority 0; policy accept;

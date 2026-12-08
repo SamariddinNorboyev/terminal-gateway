@@ -55,7 +55,7 @@ env/bin/python manage.py runserver                     # admin: http://127.0.0.1
 
 ## How it works
 
-1. **Your server** runs this Django app (behind nginx, HTTPS) and a WireGuard endpoint on UDP 51820.
+1. **Your server** runs this Django app (behind nginx, HTTPS) and a WireGuard endpoint on UDP 443 (some ISPs drop WireGuard's usual port 51820; UDP 443 is free next to nginx, which uses TCP 443).
 2. **The site's computer** (any always-on Windows PC/laptop on the same network as the terminals) runs WireGuard as
    a hidden service and dials out to your server. It makes its own key — the private key never leaves it. Windows'
    built-in port proxy maps tunnel ports to the terminals (`8081 → 192.168.1.50:80`, `8082 → 192.168.1.51:80`).
@@ -107,7 +107,7 @@ umask 077; wg genkey > /etc/wireguard/server.key
 wg pubkey < /etc/wireguard/server.key          # the server's PUBLIC key — give it to each site
 cp deploy/wireguard/wg0.conf deploy/wireguard/tgw.nft /etc/wireguard/
 systemctl enable --now wg-quick@wg0
-ufw allow 51820/udp                             # if ufw is active; plus your cloud firewall, if any
+ufw allow 443/udp                               # if ufw is active; plus your cloud firewall, if any
 ```
 
 **4. Service and HTTPS**
@@ -118,7 +118,7 @@ systemctl enable --now terminal-gateway
 # DNS: an A record for your gateway host → this server. Then:
 cp deploy/nginx-terminal-gateway.conf /etc/nginx/sites-available/terminal-gateway
 #   edit: server_name / certificate paths → your host;  ADMIN.IP.HERE → the IP you manage it from
-#   (WireGuard's port, 51820/udp, is the only other port to open)
+#   (WireGuard's port, 443/udp, is the only other port to open)
 ln -s ../sites-available/terminal-gateway /etc/nginx/sites-enabled/
 certbot --nginx -d terminal.example.com && nginx -t && systemctl reload nginx
 ```
@@ -130,7 +130,7 @@ certbot --nginx -d terminal.example.com && nginx -t && systemctl reload nginx
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\install-bridge.ps1 -WorkshopNumber 2 `
-     -ServerPublicKey "<server public key>" -Endpoint "terminal.example.com:51820" `
+     -ServerPublicKey "<server public key>" -Endpoint "terminal.example.com:443" `
      -Terminals "8081=192.168.1.50","8082=192.168.1.51"
    ```
 

@@ -3,7 +3,7 @@
 
     powershell -ExecutionPolicy Bypass -File .\install-bridge.ps1 `
       -WorkshopNumber 5 -ServerPublicKey "<from the server admin>" `
-      -Endpoint "gateway.example.com:51820" `
+      -Endpoint "gateway.example.com:443" `
       -Terminals "8081=192.168.1.50","8082=192.168.1.51"
 
   What it does (nothing else on the laptop changes):
