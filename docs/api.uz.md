@@ -151,7 +151,7 @@ Shlyuz xatolari: `{"detail": "<izoh, ingliz tilida>"}`. Terminalning o'z javobla
 | 403 | So'rov ro'yxatda yo'q, tanada ruxsat etilmagan maydon bor (sababi `detail`da), yoki sizda faqat o'qish huquqi |
 | 404 | Bunday terminal yo'q yoki sizga ruxsat berilmagan |
 | 409 | Tunnel ortidagi qurilma kutilgan terminal emas — hech narsa yozilmadi |
-| 429 | Juda ko'p so'rov (token: 10/daqiqa, ISAPI: 120/daqiqa) — biroz kuting |
+| 429 | Juda ko'p so'rov (token: 10/daqiqa, ISAPI: 120/daqiqa, yozish: 30/daqiqa va 500/kun) yoki ko'p noto'g'ri login (15 daqiqaga bloklanadi) — kuting |
 | 502 / 503 | Terminal shlyuz loginini qabul qilmadi yoki javobi juda katta — administratorga xabar bering |
 | 504 | Terminal bilan aloqa yo'q (tunnel yoki ustaxonadagi noutbuk o'chiq) — keyinroq qayta urinib ko'ring |
 

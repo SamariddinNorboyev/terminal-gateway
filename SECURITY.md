@@ -6,7 +6,9 @@
 |---|---|
 | HTTPS (nginx) | Reading or changing requests on the way to your server |
 | Programmer login → 1-hour token | Anyone on the internet using the gateway. Passwords are generated, shown once, kept only as Argon2 hashes; tokens only as SHA-256 hashes |
-| Rate limits (nginx + app) | Password guessing and flooding (defaults: token 10/min per IP, ISAPI 120/min per programmer) |
+| Rate limits (nginx + app) | Flooding: token 10/min per IP; ISAPI 5/s per IP (nginx) and 120/min per programmer; writes 30/min and 500/day per programmer; 10 open connections per IP |
+| Brute-force locks ([access/security.py](access/security.py)) | Password guessing: a programmer login locks after 10 failures (an IP after 30); an admin username after 5 (an IP after 10); 15 minutes after the last failure, even for the right password |
+| nginx limits | Slow or oversized clients (short timeouts, small headers), unexpected methods (ISAPI: GET/POST/PUT only; /token: POST only), version banner hidden |
 | Terminal assignment | A programmer reaching terminals that aren't theirs |
 | ISAPI allow-list ([access/rules.py](access/rules.py)) | Doors, device settings, accounts, reboot/reset, firmware, hard delete, face replacement — never forwarded. Exact method + path + query (`format=json` only); the canonical path is what gets sent |
 | Body checks on writes | Giving a person the terminal's local admin menu (`localUIRight`), a PIN, other door rights or another user type; making the terminal fetch a URL (`faceURL`). Only listed fields and values pass; faces are uploaded JPEGs only |
@@ -19,7 +21,7 @@
 | WireGuard | Faking either end of the tunnel, reading or injecting tunnel traffic |
 | Server firewall ([deploy/wireguard/tgw.nft](deploy/wireguard/tgw.nft)) | A site opening anything on your server, sites reaching each other, other processes sending into the tunnel |
 | Site firewall rule | Anyone but your server using the site computer's port proxy |
-| Admin panel restricted by IP (nginx, and optionally the app: `GATEWAY_ADMIN_ALLOWED_IPS`) | The admin login page being reachable from the internet |
+| Admin panel restricted by IP (nginx, and optionally the app: `GATEWAY_ADMIN_ALLOWED_IPS`); sessions end after 2 hours or when the browser closes; SameSite=Strict cookies | The admin login page being reachable from the internet; a stolen or forgotten session |
 | Service sandbox ([deploy/terminal-gateway.service](deploy/terminal-gateway.service)) | Other local users reaching the gateway's socket or files; the service reaching anything but the tunnel |
 | Request log, including failed logins; can't be edited or deleted in the admin | Not knowing who did what (no bodies are logged) |
 

@@ -15,11 +15,13 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
+from rest_framework.throttling import SimpleRateThrottle
 
 from . import crypto
 from .models import ActionLog, Programmer, Terminal, Token
 
 KEY = Fernet.generate_key().decode()
+HIGH_RATES = {"token": "1000/minute", "isapi": "1000/minute", "write_minute": "1000/minute", "write_day": "10000/day"}
 DEVICE_INFO = (b'<?xml version="1.0" encoding="UTF-8"?><DeviceInfo><deviceName>Entrance</deviceName>'
                b'<model>DS-K1T343MFWX</model><serialNumber>DS-K1T343MFWX20240101V043800ENFAB12345</serialNumber>'
                b'</DeviceInfo>')
@@ -68,6 +70,9 @@ class FakeTerminal:
 class Base(TestCase):
     def setUp(self):
         cache.clear()
+        rates = mock.patch.object(SimpleRateThrottle, "THROTTLE_RATES", dict(HIGH_RATES))
+        rates.start()
+        self.addCleanup(rates.stop)
         self.entrance = Terminal.objects.create(slug="entrance", name="Entrance", base_url="http://10.8.2.2:8081",
                                               expected_serial="AB12345", username="gateway",
                                               password_enc=crypto.encrypt("term-secret"))
@@ -225,7 +230,7 @@ class ProxyTests(Base):
                 "UNAUTHENTICATED_USER": None, "EXCEPTION_HANDLER": "access.errors.exception_handler", "URL_FORMAT_OVERRIDE": None,
                 "NUM_PROXIES": 0, "DEFAULT_THROTTLE_RATES": {"token": "10/minute", "isapi": "2/minute"}}):
             from access import views
-            with mock.patch.object(views.IsapiThrottle, "THROTTLE_RATES", {"isapi": "2/minute"}):
+            with mock.patch.object(views.IsapiThrottle, "THROTTLE_RATES", {**HIGH_RATES, "isapi": "2/minute"}):
                 codes = [c.get("/entrance/ISAPI/System/deviceInfo").status_code for _ in range(3)]
         self.assertEqual(codes, [200, 200, 429])
 
@@ -476,3 +481,69 @@ class AdminPermissionTests(Base):
         self.assertEqual(self.client.post(f"/admin/access/actionlog/{log.pk}/delete/", {"post": "yes"}
                                           ).status_code, 403)
         self.assertTrue(ActionLog.objects.filter(pk=log.pk).exists())
+
+
+class BruteForceTests(Base):
+    def test_programmer_login_locks_after_repeated_failures(self):
+        for _ in range(10):
+            self.assertEqual(self.api.post("/token", {"login": "acme", "password": "nope"}, format="json").status_code, 401)
+        r = self.api.post("/token", {"login": "acme", "password": self.password}, format="json")   # right password
+        self.assertEqual(r.status_code, 429)
+        self.assertIn("Too many failed logins", r.json()["detail"])
+        cache.clear()                                       # lock over
+        self.assertEqual(self.api.post("/token", {"login": "acme", "password": self.password},
+                                       format="json").status_code, 200)
+
+    def test_success_resets_the_login_counter(self):
+        for _ in range(9):
+            self.api.post("/token", {"login": "acme", "password": "nope"}, format="json")
+        self.bearer()
+        for _ in range(9):
+            self.api.post("/token", {"login": "acme", "password": "nope"}, format="json")
+        self.bearer()                                       # 9 + 9 failures, but never 10 in a row
+
+    def test_one_ip_guessing_many_logins_is_locked(self):
+        for i in range(30):
+            self.api.post("/token", {"login": f"guess{i}", "password": "x"}, format="json")
+        self.assertEqual(self.api.post("/token", {"login": "acme", "password": self.password},
+                                       format="json").status_code, 429)
+
+    def test_admin_login_locks_after_repeated_failures(self):
+        get_user_model().objects.create_superuser("boss", "", "boss-password-123")
+        for _ in range(5):
+            self.assertEqual(self.client.post("/admin/login/", {"username": "boss", "password": "wrong"}).status_code, 200)
+        r = self.client.post("/admin/login/", {"username": "boss", "password": "boss-password-123"})
+        self.assertEqual(r.status_code, 429)
+        cache.clear()
+        r = self.client.post("/admin/login/", {"username": "boss", "password": "boss-password-123"})
+        self.assertEqual(r.status_code, 302)
+
+
+class WriteLimitTests(Base):
+    def test_writes_are_limited_reads_are_not(self):
+        f = self.fake()
+        c = self.bearer()
+        body = b'{"UserInfo":{"employeeNo":"25","Valid":{"enable":false}}}'
+        url = "/entrance/ISAPI/AccessControl/UserInfo/Modify?format=json"
+        with mock.patch.object(SimpleRateThrottle, "THROTTLE_RATES", {**HIGH_RATES, "write_minute": "2/minute"}):
+            codes = [c.generic("PUT", url, body, content_type="application/json").status_code for _ in range(3)]
+            read = c.get("/entrance/ISAPI/AccessControl/UserInfo/Count").status_code
+        self.assertEqual(codes, [200, 200, 429])
+        self.assertEqual(read, 200)
+        self.assertEqual(sum(1 for x in f.paths() if "Modify" in x), 2)       # the third never left the gateway
+
+    def test_daily_write_limit(self):
+        self.fake()
+        c = self.bearer()
+        body = b'{"UserInfo":{"employeeNo":"25","Valid":{"enable":true}}}'
+        url = "/entrance/ISAPI/AccessControl/UserInfo/Modify?format=json"
+        with mock.patch.object(SimpleRateThrottle, "THROTTLE_RATES", {**HIGH_RATES, "write_day": "1/day"}):
+            codes = [c.generic("PUT", url, body, content_type="application/json").status_code for _ in range(2)]
+        self.assertEqual(codes, [200, 429])
+
+
+class AdminSessionTests(Base):
+    def test_admin_cookies_are_strict(self):
+        self.assertEqual(settings.SESSION_COOKIE_SAMESITE, "Strict")
+        self.assertTrue(settings.SESSION_EXPIRE_AT_BROWSER_CLOSE)
+        self.assertLessEqual(settings.SESSION_COOKIE_AGE, 2 * 3600)

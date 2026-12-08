@@ -47,6 +47,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "access.middleware.AdminIPMiddleware",
+    "access.security.AdminLoginLockMiddleware",
 ]
 
 ROOT_URLCONF = "gateway.urls"
@@ -93,7 +94,12 @@ if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = "DENY"
-SESSION_COOKIE_AGE = 60 * 60 * 8
+# admin sessions: 2 hours at most, gone when the browser closes, never sent cross-site
+SESSION_COOKIE_AGE = 60 * 60 * 2
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+SESSION_COOKIE_SAMESITE = CSRF_COOKIE_SAMESITE = "Strict"
+CSRF_COOKIE_HTTPONLY = True
+SECURE_REFERRER_POLICY = "no-referrer"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [],
@@ -106,6 +112,9 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "token": os.environ.get("GATEWAY_RATE_TOKEN", "10/minute"),
         "isapi": os.environ.get("GATEWAY_RATE_ISAPI", "120/minute"),
+        # writes (add / change / disable a person, add a face) per programmer, on top of the ISAPI limit
+        "write_minute": os.environ.get("GATEWAY_RATE_WRITE_MINUTE", "30/minute"),
+        "write_day": os.environ.get("GATEWAY_RATE_WRITE_DAY", "500/day"),
     },
 }
 
@@ -118,6 +127,10 @@ GATEWAY = {
     "MAX_RESPONSE_BYTES": int(os.environ.get("GATEWAY_MAX_RESPONSE_BYTES", str(20 * 1024 * 1024))),
     # the admin panel answers only these client IPs (checked here too, not only in nginx); empty = no IP check
     "ADMIN_ALLOWED_IPS": _env_list("GATEWAY_ADMIN_ALLOWED_IPS"),
+    # brute-force locks (access/security.py)
+    "LOCK_AFTER_LOGIN": int(os.environ.get("GATEWAY_LOCK_AFTER_LOGIN", "10")),
+    "LOCK_AFTER_ADMIN": int(os.environ.get("GATEWAY_LOCK_AFTER_ADMIN", "5")),
+    "LOCK_SECONDS": int(os.environ.get("GATEWAY_LOCK_SECONDS", "900")),
 }
 
 LOGGING = {

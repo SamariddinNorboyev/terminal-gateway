@@ -23,7 +23,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
-from . import isapi, rules
+from . import isapi, rules, security
 from .middleware import client_ip
 from .models import ActionLog, Programmer, Terminal, Token, new_secret, token_hash
 
@@ -76,6 +76,24 @@ class IsapiThrottle(SimpleRateThrottle):
         return self.cache_format % {"scope": self.scope, "ident": request.user.pk}
 
 
+class _WriteThrottle(IsapiThrottle):
+    """Counts only allowed write requests (add / change / disable a person, add a face)."""
+
+    def allow_request(self, request, view):
+        rule = rules.find(request.method, "/ISAPI/" + view.kwargs.get("rest", ""), request.META.get("QUERY_STRING", ""))
+        if rule is None or rule.kind != rules.WRITE:
+            return True
+        return super().allow_request(request, view)
+
+
+class WriteMinuteThrottle(_WriteThrottle):
+    scope = "write_minute"
+
+
+class WriteDayThrottle(_WriteThrottle):
+    scope = "write_day"
+
+
 def _err(code, detail):
     return Response({"detail": detail}, status=code)
 
@@ -95,12 +113,18 @@ class TokenView(APIView):
         data = request.data if isinstance(request.data, dict) else {}
         login = str(data.get("login") or "").strip()[:64]
         password = str(data.get("password") or "")[:256]
+        ip = client_ip(request)
+        if security.is_locked("login", login.lower()) or security.is_locked("ip", ip):
+            return _log(request, None, None, "/token", _err(status.HTTP_429_TOO_MANY_REQUESTS, security.LOCKED))
         p = Programmer.objects.filter(login=login).first()
         generation = p.password_generation if p else 0
         ok = check_password(password, p.password_hash if p else _DUMMY_HASH)
         if p is None or not ok or not p.is_active:
+            security.record_failure("login", login.lower())
+            security.record_failure("ip", ip)
             return _log(request, None, None, "/token",
                         _err(status.HTTP_401_UNAUTHORIZED, "Wrong login or password."))
+        security.clear("login", login.lower())
         lifetime = settings.GATEWAY["TOKEN_LIFETIME_SECONDS"]
         raw = new_secret(32)
         Token.objects.filter(programmer=p, expires_at__lte=timezone.now()).delete()
@@ -113,7 +137,7 @@ class TokenView(APIView):
 class IsapiProxyView(APIView):
     authentication_classes = [BearerAuthentication]
     permission_classes = [IsProgrammer]
-    throttle_classes = [IsapiThrottle]
+    throttle_classes = [IsapiThrottle, WriteMinuteThrottle, WriteDayThrottle]
     http_method_names = ["get", "post", "put"]
     parser_classes = []                 # bodies are checked by rules.py and forwarded byte for byte
 

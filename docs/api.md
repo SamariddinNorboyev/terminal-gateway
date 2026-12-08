@@ -162,7 +162,7 @@ come back unchanged.
 | 403 | Request not on the allowed list, a body field not allowed (the reason is in `detail`), or your login is read-only |
 | 404 | No such terminal, or it isn't assigned to you |
 | 409 | The device behind the tunnel isn't the expected terminal — nothing was written |
-| 429 | Too many requests (token: 10/min, ISAPI: 120/min by default) — wait a little |
+| 429 | Too many requests (token: 10/min, ISAPI: 120/min, writes: 30/min and 500/day by default), or too many failed logins (locked for 15 minutes) — wait |
 | 502 / 503 | The terminal rejected the gateway's login, or its answer was too large — tell your administrator |
 | 504 | Terminal unreachable (tunnel or workshop computer offline) — try again later |
 
