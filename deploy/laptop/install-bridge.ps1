@@ -15,6 +15,7 @@
     5. Firewall: those ports accept ONLY the server (10.8.0.1), and only on the tunnel interface. The ports
        listen only on the tunnel address, never on the workshop Wi-Fi.
     6. Keeps the laptop awake on mains power.
+    7. Watchdog (install-watchdog.ps1): restarts the tunnel when it goes quiet for 3 minutes.
   Undo everything: uninstall-bridge.ps1.
 #>
 param(
@@ -107,6 +108,9 @@ New-NetFirewallRule -DisplayName 'Terminal bridge' -Direction Inbound -Protocol 
 # 6. Never sleep on mains power
 powercfg /change standby-timeout-ac 0
 powercfg /change hibernate-timeout-ac 0
+
+# 7. Watchdog: restart the tunnel when the ISP or router drops its path
+& (Join-Path $PSScriptRoot 'install-watchdog.ps1')
 
 Write-Host ''
 Write-Host 'Done. Send this PUBLIC key to the server admin (it is safe to share):' -ForegroundColor Green

@@ -134,7 +134,8 @@ certbot --nginx -d terminal.example.com && nginx -t && systemctl reload nginx
      -Terminals "8081=192.168.1.50","8082=192.168.1.51"
    ```
 
-   It prints the computer's **public** key.
+   It prints the computer's **public** key. Keep `install-watchdog.ps1` in the same folder: it is installed too,
+   and restarts the tunnel when the ISP or router drops its path (no handshake for 3 minutes).
 3. **On the server:** `deploy/wireguard/add-workshop.sh 2 site-name "<that public key>"` — `wg show wg0` then
    shows a handshake.
 4. **On each terminal** (its web page, as admin): create a separate user for the gateway — the lowest role that can
