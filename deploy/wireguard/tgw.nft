@@ -2,12 +2,13 @@
 #  - a workshop laptop can open NOTHING on this server (no SSH, no web apps, no database)
 #  - nothing is routed through the tunnel: workshops never reach each other or the internet via us
 #  - only the gateway's user (tgateway) and root may send into the tunnel
-# The server's main firewall must also allow UDP 443 in (e.g. `ufw allow 443/udp`).
+#  - WireGuard's port (UDP 51820) is reached only from this server itself (the HTTPS tunnel, deploy/wstunnel/)
 table inet tgw {
     chain input {
         type filter hook input priority 0; policy accept;
         iifname "wg0" ct state established,related accept
         iifname "wg0" counter drop
+        iifname != "lo" udp dport 51820 counter drop
     }
     chain forward {
         type filter hook forward priority 0; policy accept;

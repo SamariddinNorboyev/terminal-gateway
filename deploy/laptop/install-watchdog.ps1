@@ -4,10 +4,10 @@
 
     powershell -ExecutionPolicy Bypass -File .\install-watchdog.ps1
 
-  Why: the ISP or the site router can drop the tunnel's UDP path. The laptop then keeps sending into
-  nothing and never recovers until the tunnel restarts. Every 2 minutes this checks the last handshake
-  (the tunnel renews it at least every 2 minutes while it works); if it is older than 3 minutes, or the
-  tunnel service is stopped, it restarts the tunnel, then the port proxy. Each restart is logged to
+  Why: the internet line or the HTTPS connection can drop, and a stuck tunnel may not recover by itself.
+  Every 2 minutes this checks that the HTTPS tunnel (wstunnel) task runs and the last WireGuard handshake
+  (renewed at least every 2 minutes while it works). If the handshake is older than 3 minutes, or the tunnel
+  service is stopped, it restarts wstunnel and the tunnel, then the port proxy. Each restart is logged to
   C:\ProgramData\TerminalBridge\watchdog.log.
 #>
 $ErrorActionPreference = 'Stop'
@@ -23,6 +23,7 @@ $ErrorActionPreference = 'SilentlyContinue'
 $wg  = "$env:ProgramFiles\WireGuard\wg.exe"
 $svc = 'WireGuardTunnel$tgw'
 $log = 'C:\ProgramData\TerminalBridge\watchdog.log'
+$ws  = 'Terminal bridge wstunnel'
 function Log($m) {
   if ((Test-Path $log) -and (Get-Item $log).Length -gt 1MB) { Move-Item $log "$log.old" -Force }
   Add-Content $log "$(Get-Date -Format s) $m"
@@ -30,6 +31,8 @@ function Log($m) {
 
 $s = Get-Service $svc
 if (-not $s) { exit }
+$t = Get-ScheduledTask $ws
+if ($t -and $t.State -ne 'Running') { Start-ScheduledTask $ws; Log 'HTTPS tunnel (wstunnel) was not running: started it' }
 if ($s.Status -ne 'Running') {
   Start-Service $svc
   Log 'tunnel service was stopped: started it'
@@ -38,6 +41,7 @@ if ($s.Status -ne 'Running') {
   $last = [long](($line -split '\s+')[1])
   $age  = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - $last
   if ($last -gt 0 -and $age -le 180) { exit }        # healthy
+  if ($t) { Stop-ScheduledTask $ws; Get-Process wstunnel | Stop-Process -Force; Start-ScheduledTask $ws }
   Restart-Service $svc -Force
   Log "no handshake for $(if ($last -eq 0) { 'ever' } else { "$age s" }): tunnel restarted"
 }

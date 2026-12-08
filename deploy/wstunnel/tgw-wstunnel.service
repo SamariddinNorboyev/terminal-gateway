@@ -1,0 +1,44 @@
+# /etc/systemd/system/tgw-wstunnel.service — the server end of the HTTPS tunnel.
+# Site computers reach WireGuard through HTTPS: nginx (wss://<host>/tgw-tunnel/...) -> this service -> WireGuard's
+# UDP port on 127.0.0.1. Some ISPs block plain WireGuard; inside HTTPS it looks like ordinary web traffic.
+# It can forward to nothing but 127.0.0.1:51820, and listens only on 127.0.0.1:8090 (behind nginx).
+[Unit]
+Description=Terminal gateway HTTPS tunnel (wstunnel -> WireGuard)
+After=network-online.target wg-quick@wg0.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/wstunnel server --restrict-to 127.0.0.1:51820 --restrict-http-upgrade-path-prefix tgw-tunnel ws://127.0.0.1:8090
+Restart=always
+RestartSec=3
+
+DynamicUser=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=128M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

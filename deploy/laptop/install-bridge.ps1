@@ -3,14 +3,15 @@
 
     powershell -ExecutionPolicy Bypass -File .\install-bridge.ps1 `
       -WorkshopNumber 5 -ServerPublicKey "<from the server admin>" `
-      -Endpoint "gateway.example.com:443" `
+      -Server "gateway.example.com" `
       -Terminals "8081=192.168.1.50","8082=192.168.1.51"
 
   What it does (nothing else on the laptop changes):
     1. Installs WireGuard silently from the official site (signature checked).
     2. Makes the laptop's own key HERE — the private key never leaves this laptop. Prints the PUBLIC key: send
        that to the server admin (add-workshop.sh).
-    3. Runs the tunnel as a hidden Windows service (starts with Windows, no icon, no window).
+    3. Runs the tunnel as a hidden Windows service (starts with Windows, no icon, no window), carried inside
+       HTTPS to the server (install-wstunnel.ps1) because some ISPs block plain WireGuard.
     4. Forwards tunnel ports to the terminals (8081 -> kirish, 8082 -> chiqish, ...).
     5. Firewall: those ports accept ONLY the server (10.8.0.1), and only on the tunnel interface. The ports
        listen only on the tunnel address, never on the workshop Wi-Fi.
@@ -22,7 +23,7 @@ param(
   [Parameter(Mandatory)] [ValidateRange(2, 254)] [int] $WorkshopNumber,
   [Parameter(Mandatory)] [ValidatePattern('^[A-Za-z0-9+/]{43}=$')] [string] $ServerPublicKey,
   [Parameter(Mandatory)] [string[]] $Terminals,                         # "<port>=<terminal IP>"
-  [Parameter(Mandatory)] [ValidatePattern('^[A-Za-z0-9.-]+:\d{1,5}$')] [string] $Endpoint,   # your server, host:port
+  [Parameter(Mandatory)] [ValidatePattern('^[A-Za-z0-9.-]+$')] [string] $Server,   # your gateway host, no port
   [string] $WireGuardMsi = 'https://download.wireguard.com/windows-client/wireguard-amd64-0.5.3.msi'
 )
 $ErrorActionPreference = 'Stop'
@@ -72,7 +73,7 @@ Address = $address/32
 
 [Peer]
 PublicKey = $ServerPublicKey
-Endpoint = $Endpoint
+Endpoint = 127.0.0.1:51820
 AllowedIPs = 10.8.0.1/32
 PersistentKeepalive = 25
 "@
@@ -85,6 +86,8 @@ Remove-Variable private, conf
 & $wgExe /uninstalltunnelservice tgw 2>$null
 & $wgExe /installtunnelservice $confPath
 & $wgExe /uninstallmanagerservice 2>$null
+# ...inside HTTPS: WireGuard reaches the server through the local wstunnel end on 127.0.0.1:51820
+& (Join-Path $PSScriptRoot 'install-wstunnel.ps1') -Server $Server
 
 # 4. Forward tunnel ports to the terminals (Windows' built-in port proxy), listening on the tunnel address only
 Set-Service iphlpsvc -StartupType Automatic

@@ -19,6 +19,7 @@
 | Terminal password encrypted (Fernet), never shown | A database copy alone revealing the terminal's login |
 | Stop after the terminal's first 401 | Locking the terminal out with repeated wrong logins |
 | WireGuard | Faking either end of the tunnel, reading or injecting tunnel traffic |
+| Tunnel inside HTTPS ([deploy/wstunnel/](deploy/wstunnel/)): certificate checked by the site computer; the server end listens on 127.0.0.1 only, sandboxed, and can forward to nothing but WireGuard's port; WireGuard's UDP port is closed to the internet | ISPs blocking WireGuard; the HTTPS path being used to reach anything else on the server |
 | Server firewall ([deploy/wireguard/tgw.nft](deploy/wireguard/tgw.nft)) | A site opening anything on your server, sites reaching each other, other processes sending into the tunnel |
 | Site firewall rule | Anyone but your server using the site computer's port proxy |
 | Admin panel restricted by IP (nginx, and optionally the app: `GATEWAY_ADMIN_ALLOWED_IPS`); sessions end after 2 hours or when the browser closes; SameSite=Strict cookies | The admin login page being reachable from the internet; a stolen or forgotten session |

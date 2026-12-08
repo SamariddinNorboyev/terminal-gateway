@@ -12,7 +12,8 @@ NAT or the provider's CGNAT, so nothing on the internet can reach them. This pro
                                   │ checks: token · terminal assigned to this login · ISAPI allow-list ·
                                   │         write bodies field by field · read-only logins · serial number
                                   ▼
-                         WireGuard (the site's computer dials OUT to your server — works behind NAT/CGNAT)
+                         WireGuard inside HTTPS (the site's computer dials OUT to your server — works behind
+                         NAT/CGNAT, and ISPs that block plain WireGuard see ordinary HTTPS)
                                   ▼
                          a Windows computer at the site (port forward only, no app of ours)
                                   ▼
@@ -55,9 +56,13 @@ env/bin/python manage.py runserver                     # admin: http://127.0.0.1
 
 ## How it works
 
-1. **Your server** runs this Django app (behind nginx, HTTPS) and a WireGuard endpoint on UDP 443 (some ISPs drop WireGuard's usual port 51820; UDP 443 is free next to nginx, which uses TCP 443).
-2. **The site's computer** (any always-on Windows PC/laptop on the same network as the terminals) runs WireGuard as
-   a hidden service and dials out to your server. It makes its own key — the private key never leaves it. Windows'
+1. **Your server** runs this Django app (behind nginx, HTTPS) and a WireGuard endpoint. Some ISPs detect and block
+   WireGuard, so it is reached only through HTTPS: the site's computer opens a WebSocket to
+   `wss://<your-host>/tgw-tunnel/` ([wstunnel](https://github.com/erebe/wstunnel)), and nginx hands it to WireGuard
+   on `127.0.0.1:51820`. No UDP port is open to the internet.
+2. **The site's computer** (any always-on Windows PC/laptop on the same network as the terminals) runs WireGuard and
+   wstunnel hidden in the background and dials out to your server over HTTPS; a watchdog restarts them if the
+   tunnel goes quiet. It makes its own key — the private key never leaves it. Windows'
    built-in port proxy maps tunnel ports to the terminals (`8081 → 192.168.1.50:80`, `8082 → 192.168.1.51:80`).
    Its firewall accepts those ports only from your server through the tunnel.
 3. **Your server's firewall** stops a site from opening anything on the server, stops sites reaching each other,
@@ -107,7 +112,8 @@ umask 077; wg genkey > /etc/wireguard/server.key
 wg pubkey < /etc/wireguard/server.key          # the server's PUBLIC key — give it to each site
 cp deploy/wireguard/wg0.conf deploy/wireguard/tgw.nft /etc/wireguard/
 systemctl enable --now wg-quick@wg0
-ufw allow 443/udp                               # if ufw is active; plus your cloud firewall, if any
+deploy/wstunnel/install-wstunnel.sh             # HTTPS end of the tunnel (pinned wstunnel, checksum checked)
+# no firewall port to open: WireGuard's UDP 51820 stays closed (tgw.nft drops it from outside)
 ```
 
 **4. Service and HTTPS**
@@ -118,7 +124,7 @@ systemctl enable --now terminal-gateway
 # DNS: an A record for your gateway host → this server. Then:
 cp deploy/nginx-terminal-gateway.conf /etc/nginx/sites-available/terminal-gateway
 #   edit: server_name / certificate paths → your host;  ADMIN.IP.HERE → the IP you manage it from
-#   (WireGuard's port, 443/udp, is the only other port to open)
+#   (no other port to open: the tunnel comes in through HTTPS at /tgw-tunnel/)
 ln -s ../sites-available/terminal-gateway /etc/nginx/sites-enabled/
 certbot --nginx -d terminal.example.com && nginx -t && systemctl reload nginx
 ```
@@ -130,12 +136,13 @@ certbot --nginx -d terminal.example.com && nginx -t && systemctl reload nginx
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\install-bridge.ps1 -WorkshopNumber 2 `
-     -ServerPublicKey "<server public key>" -Endpoint "terminal.example.com:443" `
+     -ServerPublicKey "<server public key>" -Server "terminal.example.com" `
      -Terminals "8081=192.168.1.50","8082=192.168.1.51"
    ```
 
-   It prints the computer's **public** key. Keep `install-watchdog.ps1` in the same folder: it is installed too,
-   and restarts the tunnel when the ISP or router drops its path (no handshake for 3 minutes).
+   It prints the computer's **public** key. Keep `install-wstunnel.ps1` and `install-watchdog.ps1` in the same
+   folder: they are installed too (the HTTPS tunnel, and a watchdog that restarts it after 3 minutes without a
+   handshake).
 3. **On the server:** `deploy/wireguard/add-workshop.sh 2 site-name "<that public key>"` — `wg show wg0` then
    shows a handshake.
 4. **On each terminal** (its web page, as admin): create a separate user for the gateway — the lowest role that can
