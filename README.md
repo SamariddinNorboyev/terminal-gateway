@@ -101,8 +101,8 @@ root). Then, as root:
   env/bin/python manage.py collectstatic --noinput )    # admin CSS/JS into /srv/terminal-gateway/static (root-owned)
 ```
 
-Optional: `GATEWAY_ADMIN_ALLOWED_IPS` makes the app itself hide the admin from other addresses too (nginx already
-does).
+Optional: `GATEWAY_ADMIN_ALLOWED_IPS` (the server's own IP and `127.0.0.1`) makes the app itself hide the admin from
+other addresses too (nginx already does).
 
 **3. WireGuard**
 
@@ -123,11 +123,26 @@ cp deploy/terminal-gateway.service /etc/systemd/system/ && systemctl daemon-relo
 systemctl enable --now terminal-gateway
 # DNS: an A record for your gateway host → this server. Then:
 cp deploy/nginx-terminal-gateway.conf /etc/nginx/sites-available/terminal-gateway
-#   edit: server_name / certificate paths → your host;  ADMIN.IP.HERE → the IP you manage it from
+#   edit: server_name / certificate paths → your host;  SERVER.IP.HERE → this server's own public IP
 #   (no other port to open: the tunnel comes in through HTTPS at /tgw-tunnel/)
 ln -s ../sites-available/terminal-gateway /etc/nginx/sites-enabled/
 certbot --nginx -d terminal.example.com && nginx -t && systemctl reload nginx
 ```
+
+**Open the admin panel.** It is hidden from the internet (404 for everyone) and answers only requests from the
+server itself, so you browse through your SSH connection. On your computer:
+
+```bash
+ssh -D 1080 -N you@your-server                  # keep it open; Ctrl+C closes it
+```
+
+Then a separate browser window that goes through it (macOS, Chrome):
+
+```bash
+open -na "Google Chrome" --args --proxy-server="socks5://127.0.0.1:1080" --user-data-dir="$HOME/.tgw-admin-browser"
+```
+
+and open `https://terminal.example.com/admin/` there. Your own IP doesn't matter; no SSH = no admin panel.
 
 ## Connect a site
 

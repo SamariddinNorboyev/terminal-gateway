@@ -22,7 +22,7 @@
 | Tunnel inside HTTPS ([deploy/wstunnel/](deploy/wstunnel/)): certificate checked by the site computer; the server end listens on 127.0.0.1 only, sandboxed, and can forward to nothing but WireGuard's port; WireGuard's UDP port is closed to the internet | ISPs blocking WireGuard; the HTTPS path being used to reach anything else on the server |
 | Server firewall ([deploy/wireguard/tgw.nft](deploy/wireguard/tgw.nft)) | A site opening anything on your server, sites reaching each other, other processes sending into the tunnel |
 | Site firewall rule | Anyone but your server using the site computer's port proxy |
-| Admin panel restricted by IP (nginx, and optionally the app: `GATEWAY_ADMIN_ALLOWED_IPS`); sessions end after 2 hours or when the browser closes; SameSite=Strict cookies | The admin login page being reachable from the internet; a stolen or forgotten session |
+| Admin panel hidden from the internet (nginx answers 404 unless the request comes from the server itself — you reach it through SSH; optionally the app too: `GATEWAY_ADMIN_ALLOWED_IPS`); sessions end after 2 hours or when the browser closes; SameSite=Strict cookies | The admin login page being found or attacked from the internet; a stolen or forgotten session |
 | Service sandbox ([deploy/terminal-gateway.service](deploy/terminal-gateway.service)) | Other local users reaching the gateway's socket or files; the service reaching anything but the tunnel |
 | Request log, including failed logins; can't be edited or deleted in the admin | Not knowing who did what (no bodies are logged) |
 
